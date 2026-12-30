@@ -176,6 +176,22 @@ export function renamed<T extends PhonePreset>(preset: T, name: string): T {
   return { ...preset, name, manifest: { ...preset.manifest, name } };
 }
 
+/** True while a mix still holds exactly the sounds it was imported with: an
+ * import names them "0.ogg", "1.ogg"… in order. A mix made on the phone, or
+ * one with a sound added or removed, is the user's own work. */
+export function isPlainImport(preset: PhonePreset): boolean {
+  return preset.sounds.length > 0 && preset.sounds.every((s, i) => new RegExp(`^${i}\\.[a-z0-9]{1,5}$`).test(soundFile(s, i)));
+}
+
+/** What importing a mix called `name` does to the saved ones: it replaces
+ * the earlier import of the same name, and takes a new name ("Rain 2")
+ * rather than touch a mix that is the user's own. */
+export function importPlan<T extends PhonePreset>(name: string, saved: T[]): { name: string; replaces: T[] } {
+  const own = saved.filter((p) => !isPlainImport(p));
+  const free = uniqueName(name, own.map((p) => p.name));
+  return { name: free, replaces: saved.filter((p) => isPlainImport(p) && p.name === free) };
+}
+
 /** The gain a sound plays at: its volume, or silence when turned off. */
 export function playedVolume(sound: PhoneSound): number {
   return sound.off ? 0 : sound.volume;

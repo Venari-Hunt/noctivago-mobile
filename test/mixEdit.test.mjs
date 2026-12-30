@@ -179,6 +179,7 @@ test('copySoundInto adds a sound with its settings to another mix, ungrouped', (
 });
 
 import { soundIndexByName } from '../src/player/domain/mixEdit.ts';
+import { importPlan } from '../src/player/domain/mixEdit.ts';
 
 test('soundIndexByName finds a sound by name, -1 when absent', () => {
   assert.equal(soundIndexByName(imported(), 'Gull'), 1);
@@ -188,4 +189,18 @@ test('soundIndexByName finds a sound by name, -1 when absent', () => {
 test('holdsSound matches by name', () => {
   assert.equal(holdsSound(imported(), 'Gull'), true);
   assert.equal(holdsSound(imported(), 'Nope'), false);
+});
+
+test('an import replaces the earlier import of the same name, never a mix that is your own', () => {
+  const mix = (id, name, files) => ({ id, name, manifest: {}, sounds: files.map((file) => ({ name: 'S', bundleName: '', volume: 1, playMode: 'loop', durationSeconds: 1, file })) });
+  const ids = (plan) => [plan.name, plan.replaces.map((p) => p.id)];
+  const imported = mix('a', 'Rain', ['0.ogg', '1.mp3']);
+  assert.deepEqual(ids(importPlan('Rain', [imported])), ['Rain', ['a']]);
+  assert.deepEqual(ids(importPlan('Rain', [mix('old', 'Rain', [undefined, undefined])])), ['Rain', ['old']], 'saved before sounds had a file');
+  assert.deepEqual(ids(importPlan('New mix', [mix('b', 'New mix', ['Rain on tin.ogg'])])), ['New mix 2', []], 'made on the phone');
+  assert.deepEqual(ids(importPlan('New mix', [mix('b', 'New mix', [])])), ['New mix 2', []], 'empty, just made');
+  assert.deepEqual(ids(importPlan('Rain', [mix('c', 'Rain', ['0.ogg', 'Owl.ogg'])])), ['Rain 2', []], 'a sound added');
+  assert.deepEqual(ids(importPlan('Rain', [mix('d', 'Rain', ['1.ogg'])])), ['Rain 2', []], 'a sound removed');
+  const both = [mix('e', 'Rain', ['Owl.ogg']), mix('f', 'Rain 2', ['0.ogg'])];
+  assert.deepEqual(ids(importPlan('Rain', both)), ['Rain 2', ['f']], 'the same file again');
 });
