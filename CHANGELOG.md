@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.19 — not released
+
+- **The sleep timer survives a phone call.** A call paused the mix and turned the timer off, so the mix came back and played all night. Now the timer goes on; if it ran out during the call, the mix stays silent.
+
 ## 0.19.18 — 2026-12-30
 
 - **Importing a mix never deletes one you made.** A file or Community mix with the same name as a mix made on the phone, or one you added or removed sounds in, took its place without asking. Now yours stays and the new one is called "Name 2". Importing the same file again still replaces the earlier import.

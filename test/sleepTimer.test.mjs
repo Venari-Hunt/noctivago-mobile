@@ -34,3 +34,12 @@ test('minutesUntilClock counts to the next time on the clock', () => {
   assert.equal(minutesUntilClock('00:15', at(23, 45)), 30);
   assert.equal(minutesUntilClock('25:00', at(6, 0)), null);
 });
+
+import { afterInterruption } from '../src/player/domain/sleepTimer.ts';
+
+test('after a call the timer goes on by the clock, and one that ran out means silence', () => {
+  assert.deepEqual(afterInterruption(null, 5000), { play: true, timerSeconds: null });
+  assert.deepEqual(afterInterruption(605000, 5000), { play: true, timerSeconds: 600 });
+  assert.deepEqual(afterInterruption(5000, 5000), { play: false, timerSeconds: null });
+  assert.deepEqual(afterInterruption(1000, 5000), { play: false, timerSeconds: null });
+});
