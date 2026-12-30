@@ -46,7 +46,13 @@ const MODE_NOTE = { loop: undefined, scatter: 'Random Interval', scheduled: 'Sch
 // change is saved right away. The sounds scroll; Play, the sleep timer,
 // master volume and Add sounds stay in a bar at the bottom.
 export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
-  const [preset, setPreset] = useState(initial);
+  const [preset, showPreset] = useState(initial);
+  /** The mix as it is now, for work that ends long after it began. */
+  const latest = useRef(initial);
+  const setPreset = (next: SavedPreset) => {
+    latest.current = next;
+    showPreset(next);
+  };
   const [loading, setLoading] = useState<string | null>('Loading sounds…');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -167,18 +173,30 @@ export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
     setError(e instanceof Error ? e.message : String(e));
   };
 
+  // Loads a sound of the mix into the engine. It can be changed or removed
+  // while its clip decodes, so the engine gets what the mix says afterwards.
+  const loadSound = async (key: string) => {
+    const find = () => latest.current.sounds.findIndex((s, i) => soundFile(s, i) === key);
+    const at = find();
+    if (at < 0) return;
+    const volume = playedVolume(latest.current.sounds[at]);
+    await engine.addSound(latest.current, at);
+    const now = find();
+    if (now < 0) engine.removeSound(key);
+    else if (playedVolume(latest.current.sounds[now]) !== volume) engine.setSoundVolume(key, playedVolume(latest.current.sounds[now]));
+  };
   // Copied into the mix, then playing right away (fading in) if the mix is.
   const addSounds = async (sounds: LibrarySound[]) => {
     setPicking(false);
     stopSolo();
     setAdding('Adding sounds…');
     try {
-      const before = preset.sounds.length;
-      const next = await addLibrarySounds(preset, sounds);
+      const next = await addLibrarySounds(preset, sounds, () => latest.current);
       setPreset(next);
-      for (let i = before; i < next.sounds.length; i++) {
-        setAdding(`Loading sounds… ${i - before + 1} of ${next.sounds.length - before}`);
-        await engine.addSound(next, i);
+      const keys = next.sounds.map(soundFile).slice(-sounds.length);
+      for (const [n, key] of keys.entries()) {
+        setAdding(`Loading sounds… ${n + 1} of ${keys.length}`);
+        await loadSound(key);
       }
     } catch (e) {
       fail(e);
@@ -193,9 +211,9 @@ export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
     stopSolo();
     setAdding('Duplicating…');
     try {
-      const next = await duplicateSound(preset, i);
+      const next = await duplicateSound(preset, i, () => latest.current);
       setPreset(next);
-      await engine.addSound(next, next.sounds.length - 1);
+      await loadSound(soundFile(next.sounds[next.sounds.length - 1], next.sounds.length - 1));
       setNote(`Added "${next.sounds[next.sounds.length - 1].name}".`);
     } catch (e) {
       fail(e, 'duplicate');

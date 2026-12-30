@@ -88,17 +88,16 @@ export function RecordSheet({ onClose, onSaved }: Props) {
     setStage({ ...stage, kind: 'saving' });
     try {
       const result = await saveRecording(stage.uri, name);
-      kept.current = null;
       if (result.added.length === 0) {
-        setStage({ kind: 'idle' });
-        setError("Couldn't read the recording. Try recording again.");
+        setStage({ ...stage, kind: 'recorded' });
+        setError("Couldn't save the recording. It is still here: check the free space on the phone, then tap Save again.");
         return;
       }
+      kept.current = null;
       onSaved(addSummary(result.added.length, result.failed));
       onClose();
     } catch (e) {
-      kept.current = null;
-      setStage({ kind: 'idle' });
+      setStage({ ...stage, kind: 'recorded' });
       setError(e instanceof Error ? e.message : String(e));
     }
   };
