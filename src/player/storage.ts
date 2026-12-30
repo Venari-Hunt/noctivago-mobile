@@ -110,29 +110,45 @@ export async function copyPreset(preset: SavedPreset, name: string): Promise<Sav
 }
 
 // Copies library sounds into the mix, at the end, as plain loops.
-export async function addLibrarySounds(preset: SavedPreset, sounds: LibrarySound[]): Promise<SavedPreset> {
-  let next = withFiles(preset);
-  const dir = audioDir(next);
+// `latest`: the mix as it is once the copying is done. The player's cards stay
+// live meanwhile, and saving the mix as it was before would bring back a sound
+// removed in between, whose audio is gone: the mix would never load again.
+export async function addLibrarySounds(preset: SavedPreset, sounds: LibrarySound[], latest = () => preset): Promise<SavedPreset> {
+  const dir = audioDir(preset);
   if (!dir.exists) dir.create({ intermediates: true });
+  const taken = preset.sounds.map(soundFile);
+  const files: string[] = [];
   for (const sound of sounds) {
-    const file = audioFileName(sound.name, sound.ext, next.sounds.map((s, i) => soundFile(s, i)));
+    const file = audioFileName(sound.name, sound.ext, [...taken, ...files]);
     await new File(soundAudioUri(sound)).copy(new File(dir, file));
-    next = appendSound(next, sound, file, getSettings().newSoundVolume);
+    files.push(file);
   }
+  let next = withFiles(latest());
+  sounds.forEach((sound, i) => {
+    next = appendSound(next, sound, files[i], getSettings().newSoundVolume);
+  });
   savePreset(next);
   return next;
 }
 
-/** Adds a copy of sound `index` (its own audio file) at the end of the mix. */
-export async function duplicateSound(preset: SavedPreset, index: number): Promise<SavedPreset> {
+/** Adds a copy of sound `index` (its own audio file) at the end of the mix.
+ * `latest`: see `addLibrarySounds`. */
+export async function duplicateSound(preset: SavedPreset, index: number, latest = () => preset): Promise<SavedPreset> {
   const pinned = withFiles(preset);
   const from = pinned.sounds[index];
   const dir = audioDir(pinned);
   const source = soundFile(from, index);
   const ext = source.includes('.') ? source.slice(source.lastIndexOf('.') + 1) : 'ogg';
   const file = audioFileName(`${from.name} copy`, ext, pinned.sounds.map((s, i) => soundFile(s, i)));
-  await new File(dir, source).copy(new File(dir, file));
-  const next = duplicateSoundAt(pinned, index, file);
+  const copy = new File(dir, file);
+  await new File(dir, source).copy(copy);
+  const now = withFiles(latest());
+  const at = now.sounds.findIndex((s, i) => soundFile(s, i) === source);
+  if (at < 0) {
+    copy.delete();
+    throw new Error(`"${from.name}" was removed before its copy was ready.`);
+  }
+  const next = duplicateSoundAt(now, at, file);
   savePreset(next);
   return next;
 }

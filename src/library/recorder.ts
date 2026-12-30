@@ -69,11 +69,10 @@ export async function cancelRecording() {
   } catch {}
 }
 
-/** Adds a finished recording to your sounds under the typed name. */
+/** Adds a finished recording to your sounds under the typed name. One that
+ * couldn't be added (no space left) stays where it is, to try again. */
 export async function saveRecording(uri: string, typedName: string): Promise<AddResult> {
-  try {
-    return await addFiles([{ uri, name: recordingFileName(typedName, new Date()), mimeType: 'audio/mp4' }]);
-  } finally {
-    discardRecording(uri);
-  }
+  const result = await addFiles([{ uri, name: recordingFileName(typedName, new Date()), mimeType: 'audio/mp4' }]);
+  if (result.added.length > 0) discardRecording(uri);
+  return result;
 }

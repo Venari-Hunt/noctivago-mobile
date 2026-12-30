@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.19 — 2026-12-30
+
+- **Removing a sound while others are being added no longer breaks the mix.** The mix came back with the removed sound, whose audio was gone, and never loaded again. Changes made while sounds are being added or duplicated are now kept.
+- **A recording that can't be saved is kept.** With no space left, Save threw the recording away. Now it stays, so you can free some space and tap Save again.
+- Arrives over the air.
+
 ## 0.19.18 — 2026-12-30
 
 - **Importing a mix never deletes one you made.** A file or Community mix with the same name as a mix made on the phone, or one you added or removed sounds in, took its place without asking. Now yours stays and the new one is called "Name 2". Importing the same file again still replaces the earlier import.
