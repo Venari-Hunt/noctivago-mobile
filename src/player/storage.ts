@@ -8,6 +8,7 @@ import {
   copySoundInto,
   duplicateSoundAt,
   emptyManifest,
+  importPlan,
   removeSoundAt,
   renamed,
   shareManifest,
@@ -202,8 +203,10 @@ function storedName(entry: string, index: number): string {
   return `${index}.${ext === 'opus' ? 'ogg' : ext}`;
 }
 
-// Importing a preset with the same name as a saved one replaces it, so
+// Importing a preset with the same name as an imported one replaces it, so
 // re-sending an updated export (or tapping the file twice) never duplicates.
+// A mix made or changed on the phone is kept, and the new one is called
+// "Name 2" (`mixEdit.importPlan`).
 // A community file carries a phone copy under phone/ (`community/domain`):
 // that copy is what gets imported. (The Community tab downloads only that
 // part: `community/domain/partial.ts`.)
@@ -228,7 +231,8 @@ export async function importEntries(entries: Record<string, Uint8Array>): Promis
   if (!read.ok) throw new Error(read.error);
 
   const now = Date.now();
-  const id = presetFolderName(read.preset.name, now);
+  const plan = importPlan(read.preset.name, listPresets());
+  const id = presetFolderName(plan.name, now);
   const dir = new Directory(root(), id);
   const audio = new Directory(dir, 'audio');
   audio.create({ intermediates: true });
@@ -241,11 +245,9 @@ export async function importEntries(entries: Record<string, Uint8Array>): Promis
       file.writeSync(entries[entry]);
     });
     const sounds = read.preset.sounds.map((s, i) => ({ ...s, file: files[i] }));
-    saved = { ...read.preset, sounds, id, master: 0.8, importedAt: now };
+    saved = { ...renamed(read.preset, plan.name), sounds, id, master: 0.8, importedAt: now };
     savePreset(saved);
-    for (const old of listPresets()) {
-      if (old.id !== id && old.name === saved.name) deletePreset(old);
-    }
+    for (const old of plan.replaces) deletePreset(old);
   } catch (e) {
     dir.delete();
     throw e;
