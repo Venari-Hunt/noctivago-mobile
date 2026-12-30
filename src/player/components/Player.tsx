@@ -11,7 +11,7 @@ import { TextPrompt } from '../../ui/TextPrompt';
 import { logError } from '../../errorLog';
 import { clockReport, type ClockSample } from '../domain/clockCheck';
 import { lowerAllVolumes } from '../domain/levels';
-import { minutesUntilClock } from '../domain/sleepTimer';
+import { afterInterruption, minutesUntilClock } from '../domain/sleepTimer';
 import { addGroup, groupChangeNote, groupOfSound, groupsOf, sectionsOf, setMember } from '../domain/groupEdit';
 import { decodedMb, HEAVY_MIX_MB, holdsSound, playedVolume, soundIndexByName, renameSoundAt, setSoundOn, soloGain, soundFile, uniqueName } from '../domain/mixEdit';
 import type { PlayerEngine } from '../engine';
@@ -82,6 +82,14 @@ export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
   /** The "New group" name dialog; soundIndex joins the new group. */
   const [naming, setNaming] = useState<{ soundIndex?: number } | null>(null);
   const playingRef = useRef(false);
+  /** When the sleep timer ends, readable from the engine's callbacks. */
+  const sleepEndsRef = useRef<number | null>(null);
+  /** A call paused the mix; when the timer it had would end (null: none). */
+  const interrupted = useRef<{ endsAt: number | null } | null>(null);
+  const setSleepEnd = (at: number | null) => {
+    sleepEndsRef.current = at;
+    setSleepEndsAt(at);
+  };
 
   const setPlayingBoth = (on: boolean) => {
     playingRef.current = on;
@@ -92,6 +100,7 @@ export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
   // Play starts the timer from Settings ("Start a timer on Play") unless
   // one was just picked.
   const play = async (autoTimer = true) => {
+    interrupted.current = null;
     await engine.play();
     setPlayingBoth(true);
     const auto = getSettings().sleepAutoMinutes;
@@ -102,26 +111,46 @@ export function Player({ engine, initial, onPlayingChange, onBack }: Props) {
   const pause = async () => {
     await engine.pause();
     setPlayingBoth(false);
-    setSleepEndsAt(null); // pausing turns the timer off
+    setSleepEnd(null); // pausing turns the timer off
   };
   const startSleep = (minutes: number) => {
     engine.setSleepTimer(minutes * 60, getSettings().sleepFadeSeconds);
-    setSleepEndsAt(Date.now() + minutes * 60000);
+    setSleepEnd(Date.now() + minutes * 60000);
     setSleepMinutes(minutes);
   };
   const pickSleep = async (minutes: number) => {
     if (!playingRef.current) await play(false);
     startSleep(minutes);
   };
+  // A call pauses the mix; when it is over the mix goes on with the sleep
+  // timer it had. Without this it came back with no timer and played all night.
+  const interrupt = async () => {
+    const endsAt = sleepEndsRef.current;
+    interrupted.current = { endsAt };
+    await pause();
+  };
+  const resumeAfterInterrupt = async () => {
+    const held = interrupted.current;
+    if (!held) return; // paused by hand before or during the call
+    interrupted.current = null;
+    const { play: goOn, timerSeconds } = afterInterruption(held.endsAt, Date.now());
+    if (!goOn) return;
+    await play(false);
+    if (timerSeconds === null) return;
+    engine.setSleepTimer(timerSeconds, getSettings().sleepFadeSeconds);
+    setSleepEnd(held.endsAt);
+  };
   const sleepOff = () => {
     engine.cancelSleepTimer(true);
-    setSleepEndsAt(null);
+    setSleepEnd(null);
   };
 
   useEffect(() => {
     engine.onRemote = (cmd) => {
       if (cmd === 'play' && !playingRef.current) play().catch(() => {});
       if (cmd === 'pause' && playingRef.current) pause().catch(() => {});
+      if (cmd === 'interrupt' && playingRef.current) interrupt().catch(() => {});
+      if (cmd === 'resume' && !playingRef.current) resumeAfterInterrupt().catch(() => {});
     };
     engine.onSleepEnd = () => {
       pause().catch(() => {});

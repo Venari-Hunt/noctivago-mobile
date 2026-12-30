@@ -58,7 +58,9 @@ type Voice = {
 };
 /** keys[g]: the spec group g's bus was built from, as JSON. */
 type Routes = { wholeMix: MixBus; groups: (MixBus | null)[]; keys: string[] };
-type Remote = 'play' | 'pause';
+/** 'interrupt' and 'resume' are the phone's own (a call, another app); the
+ * others are the notification's buttons. */
+type Remote = 'play' | 'pause' | 'interrupt' | 'resume';
 
 export class PlayerEngine {
   private ctx: AudioContext | null = null;
@@ -400,8 +402,8 @@ export class PlayerEngine {
     );
     AudioManager.observeAudioInterruptions(true);
     const sub = AudioManager.addSystemEventListener('interruption', (e) => {
-      if (e.type === 'began') this.onRemote('pause');
-      else if (e.shouldResume) this.onRemote('play');
+      if (e.type === 'began') this.onRemote('interrupt');
+      else if (e.shouldResume) this.onRemote('resume');
     });
     if (sub) this.subs.push(sub);
   }

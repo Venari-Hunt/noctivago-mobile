@@ -22,6 +22,15 @@ export function fadePlan(seconds: number, fadeSeconds = FADE_SECONDS): { fadeSta
   return { fadeStart: seconds - fade, end: seconds };
 }
 
+/** What to do when a call (or another app's sound) that paused the mix is
+ * over. `endsAt` is when the sleep timer would have ended, null without one.
+ * The timer goes on by the clock; one that ran out meanwhile means silence. */
+export function afterInterruption(endsAt: number | null, now: number): { play: boolean; timerSeconds: number | null } {
+  if (endsAt === null) return { play: true, timerSeconds: null };
+  const seconds = (endsAt - now) / 1000;
+  return seconds > 1 ? { play: true, timerSeconds: seconds } : { play: false, timerSeconds: null };
+}
+
 // Milliseconds left -> "1:05:09" / "29:41" / "0:07".
 export function countdown(msLeft: number): string {
   const total = Math.max(0, Math.ceil(msLeft / 1000));
