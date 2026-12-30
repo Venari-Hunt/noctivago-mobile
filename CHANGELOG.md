@@ -1,8 +1,13 @@
 # Changelog
 
-## 0.19.19 — not released
+## 0.19.20 — not released
 
 - **The sleep timer survives a phone call.** A call paused the mix and turned the timer off, so the mix came back and played all night. Now the timer goes on; if it ran out during the call, the mix stays silent.
+## 0.19.19 — 2026-12-30
+
+- **Removing a sound while others are being added no longer breaks the mix.** The mix came back with the removed sound, whose audio was gone, and never loaded again. Changes made while sounds are being added or duplicated are now kept.
+- **A recording that can't be saved is kept.** With no space left, Save threw the recording away. Now it stays, so you can free some space and tap Save again.
+- Arrives over the air.
 
 ## 0.19.18 — 2026-12-30
 
